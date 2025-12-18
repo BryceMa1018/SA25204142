@@ -1,0 +1,114 @@
+---
+title: "Introduction to SA25204142"
+author: "Bryce Ma"
+date: "`r Sys.Date()`"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Introduction to SA25204142}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+## Introduction
+`SA25204142` is an R package for data drift detection based on CUSUM (Cumulative Sum) Statistical Process Control (SPC).
+The package integrates `Rcpp` for efficient computation, estimates empirical control limits, and provides clear visualization of SPC charts for practical drift monitoring tasks.
+
+This vignette demonstrates the basic workflow of the package, including installation, data loading, drift detection, and result interpretation.
+
+### 1. Installation and Loading
+To install the package from a local source directory:
+```{r, eval = FALSE}
+# Install from source (if not already installed)
+# install.packages("SA25204142")
+
+library(SA25204142)
+```
+
+### 2. Built-in Datasets
+The package includes three built-in datasets for demonstration and validation purposes.
+They can be loaded directly using the `data()` function without reading external files.
+```{r, eval = FALSE}
+# Load calibration dataset (no drift)
+data(calibration_data)
+
+# Load test dataset (with drift)
+data(test_data)
+
+# Load combined dataset (calibration + test)
+data(sim_data)
+
+# Inspect the structure and preview the data
+str(sim_data)
+head(sim_data)
+
+```
+
+### 3. Drift Detection Using CUSUM-SPC
+The core function of the package is `spc_cusum_detect()`, which performs:
+
+- Data standardization
+
+- Continuous CUSUM calculation(use function `cpp_cusum()`)
+
+- Empirical control limit estimation(use function `cal_cl_empirical()`)
+
+- Drift and false-alarm detection
+
+- SPC chart visualization
+
+```{r, eval = FALSE}
+# Extract calibration and test samples
+X_cal <- sim_data$value[sim_data$data_type == "calibration"]
+X_test <- sim_data$value[sim_data$data_type == "test"]
+
+# Run CUSUM-SPC drift detection
+# Default parameters: k = 0.5, confidence level = 0.9973
+result <- spc_cusum_detect(X_cal, X_test)
+
+```
+
+### 4. Result Interpretation
+Summary Statistics:
+```{r, eval = FALSE}
+# False alarm rate and Average Run Length (ARL)
+result$stats
+```
+
+Detailed Sample-Level Results:
+```{r, eval = FALSE}
+# First few samples
+head(result$result_df)
+
+# Last few samples
+tail(result$result_df)
+```
+
+SPC Visualization:
+```{r, eval = FALSE}
+# Display the CUSUM-SPC chart
+print(result$spc_plot)
+```
+The SPC chart illustrates:
+
+- CUSUM+ and CUSUM− trajectories
+
+- Control limits
+
+- False alarms in the calibration phase
+
+- Detected drift points in the test phase
+
+## Summary
+This vignette demonstrates how `SA25204142` can be used, and this package is suitable for drift detection and monitoring of streaming or batch data.
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,2249 @@
+---
+title: "Homework"
+author: "Bryce Ma"
+date: "`r Sys.Date()`"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Homework}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+# This vignette shows all the answers of SA25204142' homework in Statistical Computing class of 2025.
+
+
+## Question
+Use R to produce 3 examples. Texts should mix with figures or tables. Mathmatical formulas are also needed.
+
+## Answer
+
+### Example 1: Linear Regression Model
+
+#### 1.1 Data Generation
+We generate a dataset according to the following linear model:
+$$ Y = 1 + 2x + e $$
+where the error term $e$ follows a standard normal distribution with mean 0 and variance 1.
+```{r}
+library(knitr)  
+x=rnorm(100, mean=0, sd=1)
+y=1+2*x+rnorm(100,mean=0,sd=1)
+data=data.frame(x,y)
+knitr::kable(head(data, 5), caption = "Randomly generated dataset")
+```
+
+#### 1.2 Model Fitting
+Next, we estimate the regression coefficients using the ordinary least squares
+(OLS) method:
+```{r}
+model=lm(y~x,data=data)
+summary(model)
+```
+We first display the estimated regression coefficients:
+```{r}
+coefficients <- coef(model)
+print("Estimated regression coefficients:")
+print(coefficients)
+```
+Finally, we visualize the fitted regression line together with the sample points:
+```{r}
+library(ggplot2)
+ggplot(data,aes(x=x,y=y))+
+  geom_point(color='red',alpha=0.6)+
+  geom_line(aes(y=predict(model,data)),color='blue',linewidth=1)+
+  labs(
+title = "Sample Points and Fitted Regression Line",
+x = "Independent variable x",
+y = "Response variable y"
+)
+```
+
+
+
+### Example 2: Hypothesis Testing and Control Chart
+
+#### 2.1 Data Generation and Testing Strategy
+We generate two samples:
+$x$: 50 observations from a standard normal distribution.
+$y$: 50 observations from a normal distribution with a mean shift.
+We aim to construct a control interval based on $x$. If any observation 
+$y_i$ falls outside this interval, it is considered statistically different from the reference distribution.
+```{r}
+library(knitr)  
+x=rnorm(50,mean=0,sd=1)
+y=rnorm(50,mean=2,sd=1)
+data=data.frame(x,y)
+knitr::kable(head(data, 5), caption = "Randomly generated dataset")
+```
+
+#### 2.2 Control Limits and Control Chart
+Assuming normality, a commonly used control interval is:
+$[μ−3σ, μ+3σ]$, where 
+$μ$ is the sample mean and 
+$σ$ is the sample standard deviation.
+Using the statistics estimated from $x$, we construct the control limits for monitoring $y$:
+```{r}
+mu=mean(x)
+sigma=sd(x)
+low_control=mu-3*sigma
+up_control=mu+3*sigma
+print(up_control)
+print(low_control)
+```
+We then visualize the control chart for the observations in y. The horizontal red lines represent the control limits:
+```{r}
+library(ggplot2)
+control_data=data.frame(sample=1:50,value=y)
+ggplot(control_data,aes(x=sample,y=value))+
+  geom_point(color='blue',size=2,alpha=0.8)+
+  geom_hline(yintercept = up_control,color='red',linewidth=1,linetype="solid")+
+  geom_hline(yintercept = low_control,color='red',linewidth=1,linetype="solid")
+labs(
+title = "Control Chart",
+x = "Sample index",
+y = "Observed value",
+caption = paste0(
+"Upper control limit: ", round(up_control, 3),
+" | Lower control limit: ", round(low_control, 3)
+)
+)
+```
+
+
+
+## Example 3: Effects of Kernel Functions and Bandwidths on KDE
+
+#### 3.1 Data Generation and Experimental Design
+We investigate kernel density estimation (KDE) for an exponential distribution. First, we generate 100 samples from an exponential distribution:
+```{r}
+library(ks)  
+library(knitr)
+library(pracma)
+n=100
+lambda=1
+x=rexp(n,rate=lambda)
+data=data.frame(x)
+knitr::kable(head(data, 5), caption = "Randomly generated dataset")
+```
+We then apply KDE using different kernel functions and bandwidths:
+```{r}
+kernels=c("gaussian", "epanechnikov", "rectangular")
+bandwidth=c("default"=n^(-1/5),"narrow"=0.5*n^(-1/5),"wide"=2*n^(-1/5))
+print(bandwidth)
+```
+Here, the Gaussian, Epanechnikov, and rectangular kernels are considered. The default bandwidth is $n^{-1/5}$, with both narrower and wider alternatives.
+
+#### 3.2 Kernel Density Estimation
+We estimate the density function using each combination of kernel and bandwidth:
+```{r}
+density_results <- data.frame(
+  x = numeric(),
+  density = numeric(),
+  kernel = character(),
+  bandwidth_type = character(),
+  bandwidth_value = numeric(),
+  check.names = FALSE 
+)
+
+for (kernel in kernels) {
+  for (bw_type in names(bandwidth)) {
+    bw_value <- bandwidth[bw_type]
+    
+    kde <- density(
+      x = data$x,
+      kernel = kernel,
+      bw = bw_value,  
+      from = 0, 
+      to = max(data$x) * 1.2
+    )
+    
+    temp <- data.frame(
+      x = kde$x,
+      density = kde$y,
+      kernel = kernel,
+      bandwidth_type = bw_type,
+      bandwidth_value = bw_value,
+      row.names = NULL 
+    )
+    
+    density_results <- rbind(density_results, temp)
+  }
+}
+```
+
+#### 3.3 Results and Evaluation
+Finally, we evaluate the estimation accuracy using the Mean Integrated Squared Error (MISE):
+```{r}
+true_density <- function(x) {
+  lambda <- 1
+  ifelse(x >= 0, lambda * exp(-lambda * x), 0)
+}
+
+mise_results <- data.frame(
+  kernel = character(),
+  bandwidth_type = character(),
+  bandwidth_value = numeric(),
+  mise = numeric(),
+  stringsAsFactors = FALSE
+)
+
+unique_kernels <- unique(density_results$kernel)
+unique_bw_types <- unique(density_results$bandwidth_type)
+
+for (kernel in unique_kernels) {
+  for (bw_type in unique_bw_types) {
+    subset_data <- density_results[
+      density_results$kernel == kernel & 
+      density_results$bandwidth_type == bw_type, 
+    ]
+    
+    squared_error <- (subset_data$density - true_density(subset_data$x))^2
+    mise <- trapz(subset_data$x, squared_error) 
+    bw_value <- unique(subset_data$bandwidth_value)
+    
+    mise_results <- rbind(mise_results, data.frame(
+      kernel = kernel,
+      bandwidth_type = bw_type,
+      bandwidth_value = round(bw_value, 4),
+      mise = round(mise, 6)
+    ))
+  }
+}
+
+mise_results <- mise_results[order(mise_results$mise), ]
+cat("Table: different methods\n")
+knitr::kable(
+  mise_results, 
+  caption = "Comparison of MISE for different kernel and bandwidth combinations"
+)
+```
+From the results, we observe that the Gaussian kernel generally provides the best performance, and narrower bandwidths lead to lower estimation error in this experiment.
+
+
+## Question(Exercise 3.4)
+The Rqayleigh density is 
+$$f(x)=\frac{x}{\sigma^2}e^{-x^2/(2\sigma^2)} \quad\quad x\geq 0,\quad   \sigma >0.$$
+Develop an algorithm to generate random samplesfrom Rayleigh($\sigma$) distribution for several choices of $\sigma > 0$ and check that the mode of the generated samples is close to the theoretical mode $\sigma$(check the histogram).
+
+## Answer 
+
+### Develop the algorithm and check the mode 
+We first use inverse transform method to generate random samples from such distribution.
+Notice that the distribution function $$F(x)=1-e^{-x^2/(2\sigma^2)},$$ so we can get the inverse function $F^{-1}(u)=\sigma \sqrt{2In(1/(1-u))}$
+```{r}
+set.seed(12345)
+n <- 1000
+sigma <- c(0.5, 1, 2, 4)
+u <- runif(n)  
+
+par(mfrow = c(2, 2), mar = c(4, 4, 3, 1)) 
+
+for (i in 1:4) {
+  x_i <- sigma[i] * sqrt(2 * log(1 / (1 - u)))
+  
+  main_title <- bquote(f(x) ~ "，" ~ sigma == .(sigma[i]))
+  hist(
+    x_i,
+    prob = TRUE,         
+    main = main_title,    
+    xlab = "x", 
+    ylab = "density",
+    col = "lightblue", 
+    border = "white"
+  )
+  
+  x_seq <- seq(min(x_i), max(x_i), length.out = 100)
+  lines(x_seq, (x_seq / sigma[i]^2) * exp(-x_seq^2 / (2 * sigma[i]^2)), 
+        col = "red", lwd = 2)
+}
+
+par(mfrow = c(1, 1))
+
+
+```
+We can see from the four histograms that the mode of the samples in all picture is close to $\sigma$, which is the therotical mode.
+
+
+## Question(Exercise 3.5)
+Assume $X$ has the following mass function:
+\begin{array}{c c c c c c} 
+x & 0 & 1 & 2 & 3 & 4 \\
+\hline  
+p(x) & 0.1 & 0.2 & 0.2 & 0.2 & 0.3
+\end{array}
+Use the inverse transform method to generate a random sample of size 1000 from the distribution of $X$. Construct a relative frequency table and compare the empirical with the theoretical propabilities. Repeat using sample function.
+
+## Answer
+We respectively use inverse transform method and sample function.
+
+### Inverse transform
+We mainly use the findInterval function to realize inverse transform method.
+```{r}
+set.seed(12345)
+n=1000
+x=c(0:4)
+p=c(0.1,0.2,0.2,0.2,0.3)
+cp=cumsum(p)
+u=runif(n)
+r=x[findInterval(u,cp)+1]
+ct=table(r)
+prob=prop.table(ct)
+freq_table=data.frame(
+  X=names(ct),
+  frequency=as.vector(prob)
+)
+print(freq_table)
+```
+From the relative frequency table, we can find that the frequency of each value of X is close to the probability, which shows the inverse transform method is valid.
+
+### Sample function
+```{r}
+set.seed(12345)
+n=1000
+r=sample(0:4,size=n,replace = TRUE, prob=c(0.1,0.2,0.2,0.2,0.3))
+ct=table(r)
+prob=prop.table(ct)
+freq_table=data.frame(
+  X=names(ct),
+  frequency=as.vector(prob)
+)
+print(freq_table)
+```
+Sample function is also helpful for finite and discrete samples' generating.
+
+
+## Question(Exercise 3.7)
+Use acceptance-rejection method to generate a random sample of size n from $Beta(a,b)$ distribution. For example, size=1000, $Beta(3,2)$. Graph the histogram for comparison.
+
+## Answer
+
+### Find the cover function
+We need to discuss how to find the cover function by the classification of $a$ and $b$.
+Case 1: $a<1$ and $b>1$. Notice that the density function of $Beta(a,b)$ tends to infinity at 0. So we can use the density $g(x)=x^{a-1}, \quad 0\leq x \leq 1$ and the constant $c=1/B(a,b)$(there are better option, but since $1/B(a,b)$ is not very big, we will just choose it). 
+So the final function we choose is $cg(x)=\frac{x^{a-1}}{B(a,b)}, \quad 0\leq x \leq 1$
+
+Case 2: $a>1$ and $b<1$. This case is similar with Case 1, so we will just show the result. The final function we choose is $cg(x)=\frac{(1-x)^{b-1}}{B(a,b)}, \quad 0\leq x \leq 1$
+
+Case 3: $a<1$ and $b<1$. In this case, there is no need to use the acceptance-rejection method, because any final function we choose tends to infinity at both 0 and 1, which makes it difficult to generate random samples from the cover density we choose.
+
+Case 4: $a>1$ and $b>1$. In this case, we can choose the uniform density as the cover density and the constant $c=\frac{(\frac{a-1}{a+b-2})^{a-1}(\frac{b-1}{a+b-2})^{b-1}}{B(a,b)}$. So the final function is $cg(x)=1/B(a,b) \quad 0\leq x \leq 1$
+```{r}
+set.seed(1234)
+a <- 3
+b <- 2
+
+beta_val <- beta(a, b)
+
+mode_x <- (a - 1) / (a + b - 2)
+
+peak_density <- (mode_x^(a-1) * (1 - mode_x)^(b-1)) / beta_val
+
+x <- seq(0, 1, length.out = 1000)
+y <- dbeta(x, a, b)
+
+plot(x, y, type = "l", lwd = 2, col = "blue",
+     main = paste0("Beta(", a, ",", b, ") Density & Peak Value"),
+     xlab = "x", ylab = "Density", ylim = c(0, peak_density * 1.1))
+
+abline(h = peak_density, col = "red", lty = 2, lwd = 2)
+
+
+```
+### Generate the random samples
+Next we use acceptance-rejection method and the final function above to generate samples from distribution $B(3,2)$.
+```{r}
+set.seed(1234)
+n=1000
+N=2*n
+u=runif(N)
+x=runif(N)
+y=x[27*x^(2)*(1-x)/4>u][1:n]
+
+hist(y, prob = TRUE, breaks = 30, col = "lightblue", border = "white",
+     main = "Histogram of y and Beta(3,2) Density",
+     xlab = "Value", ylab = "Density")
+
+x_seq <- seq(0, 1, length.out = 1000)
+lines(x_seq, dbeta(x_seq, shape1 = 3, shape2 = 2), 
+      col = "red", lwd = 2)
+
+legend("topright", legend = c("Sample Histogram", "Beta(3,2) Density"),
+       col = c("lightblue", "red"), lty = c(1, 1), lwd = c(10, 2), cex = 0.7,        # 文字大小缩小为默认的80%
+       pt.cex = 0.8)
+
+```
+
+## Question(Exercise 3.11)
+Generate a random sample of size 1000 from a normal location mixture: $p_1 N(0,1)+(1-p_1)N(3,1)$. Graph the density histogram with density superimposed for $p_1=0.75$. Repeat with different values of $p_1$ and observe whether the empirical distribution of mixture appears to be bimodal. Make a conjecture about $p_1$ that produce bimodal mixture.
+
+## Answer
+We first show the result when $p_1=0.75$.
+```{r}
+set.seed(1234)
+n=1000
+x_1=rnorm(n,mean = 0,sd=1)
+x_2=rnorm(n,mean = 3,sd=1)
+r=sample(c(0,1),n,replace=TRUE,prob=c(0.25,0.75))
+z=r*x_1+(1-r)*x_2
+
+hist(z, prob = TRUE, breaks = 30, col = "lightblue", border = "white",
+     main = "Histogram of Mixed Normal Distribution",
+     xlab = "Value", ylab = "Density")
+
+x_seq <- seq(min(z) - 1, max(z) + 1, length.out = 1000)
+
+mixed_density <- 0.75 * dnorm(x_seq, mean = 0, sd = 1) + 
+                 0.25 * dnorm(x_seq, mean = 3, sd = 1)
+lines(x_seq, mixed_density, col = "red", lwd = 2)
+
+legend("topright", legend = c("Sample Histogram", "True Mixed Density"),
+       col = c("lightblue", "red"), lty = c(1, 1), lwd = c(10, 2),
+       cex = 0.8) 
+```
+Next we change the value of $p_1$ and see when will produce bimodal mixture.
+```{r}
+set.seed(1234)
+n=1000
+x_1=rnorm(n,mean = 0,sd=1)
+x_2=rnorm(n,mean = 3,sd=1)
+p_1=c(0.35,0.4,0.45,0.5,0.55,0.6,0.65,0.7,0.75,0.8)
+
+
+for(i in 1:10){
+p=p_1[i]
+r=sample(c(0,1),n,replace=TRUE,prob=c(1-p,p))
+z=r*x_1+(1-r)*x_2
+
+hist(z, prob = TRUE, breaks = 30, col = "lightblue", border = "white",
+          main = bquote("Histogram of Mixed Normal Distribution (" ~ p == .(p) ~ ")"),
+     xlab = "Value", ylab = "Density")
+
+x_seq <- seq(min(z) - 1, max(z) + 1, length.out = 1000)
+
+mixed_density <- p * dnorm(x_seq, mean = 0, sd = 1) + 
+                 (1-p) * dnorm(x_seq, mean = 3, sd = 1)
+lines(x_seq, mixed_density, col = "red", lwd = 2)
+
+legend("topright", legend = c("Sample Histogram", "True Mixed Density"),
+       col = c("lightblue", "red"), lty = c(1, 1), lwd = c(10, 2),
+       cex = 0.8) 
+}
+```
+
+From the 10 pictures we can find that the mixture distribution tends to be bimodal when $p_1$ gets close to $0.5$. So we can make this conjecture:
+
+The mixture distribution with same variance tends to be binomal when the mixing propability $p_1$ is close to $0.5$.
+
+## Question(Exercise 3.12)
+Suppose $\Lambda$ has $Gamma(4,2)$ distribution and $Y$ has $Exp(\Lambda)$ distribution. Generate 1000 random observations from this mixture.
+
+## Answer
+```{r}
+set.seed(1234)
+n=1000
+r=4
+beta=2
+Lambda=rgamma(n,r,beta)
+Y=rpois(n,Lambda)
+hist(Y, prob = TRUE, breaks = 30, col = "lightblue", border = "white",
+          main = bquote("Histogram of Mixed Distribution of Y"),
+     xlab = "Value", ylab = "Density")
+```
+From the histogram we can see that the distribution of $Y$ is a unimodal distribution.
+
+
+## Question(Monte Carlo Experiment)
+1. For n =$10^4$,$2×10^4$,$4×10^4$,$6×10^4$,$8×10^4$, apply the fast sorting algorithm to randomly permuted numbers of 1,...,n.
+2. Calculate computation time averaged over 100 simulations, denoted by $a_n$.
+3. Regress an on $t_n := nlog(n)$, and graphically show the results(scatter plot and regression line).
+
+## Answer
+We first build a function that can realize the fast sort algorithm.
+```{r}
+fast_sort = function(x) {
+  counter <<- counter + 1
+  if (length(x) <= 1) {
+    return(x)
+  }
+  
+  pivot_index <- sample(seq_along(x), 1)
+  pivot <- x[pivot_index]
+  
+  left <- x[x < pivot]
+  right <- x[x > pivot]
+
+return(c(fast_sort(left), pivot, fast_sort(right)))
+}
+```
+Next we use this function to reset the numbers in different $n$ and calculate $a_n$.
+```{r}
+sample_size=c(10000,2*10000,4*10000,6*10000,8*10000)
+a=numeric(length(sample_size))
+trial_number=1000
+set.seed(123)
+for (k in seq_along(sample_size)) {
+  n <- sample_size[k]
+  cat("\n n =", n, "\n")
+  trial_counter <- numeric(trial_number)
+
+  for (i in seq_len(trial_number)) {
+    counter <- 0          
+    x <- sample.int(n)      
+    fast_sort(x)
+    trial_counter[i] <- counter
+  }
+
+  a[k] <- mean(trial_counter)  
+  cat("  (a[", k, "]) = ", a[k], "\n", sep = "")
+}
+
+names(a) <- paste0("n=", sample_size)
+print(a)
+```
+Finally, we regress the $a_n$ on $tn := nlog(n)$.
+```{r}
+t <- sample_size * log(sample_size)
+
+df <- data.frame(
+  n = sample_size,
+  a = a,
+  t = t
+)
+
+fit <- lm(a ~ t, data = df)
+summary(fit)   
+plot(df$t, df$a,
+     main = "Scatter plot with regression line",
+     xlab = "t = n log(n)",
+     ylab = "Average fast_sort calls (a_n)",
+     pch = 19, col = "blue")
+
+abline(fit, col = "red", lwd = 2)
+
+text(df$t, df$a, labels = df$n, pos = 4, cex = 0.8, col = "darkgreen")
+```
+From the regreesion line we can perfectly see that there is a strong linear connection : $a_n \;\approx\; 3674 \;+\; 0.1149 \, (n \log n)$, so the  expected complexity is $O(nlog(n))$.
+
+Next we do the experiment again using R sort and R benchmark for fast sorting and calculate time.
+```{r}
+library(rbenchmark)
+
+sample_size <- c(10000, 2*10000, 4*10000, 6*10000, 8*10000)
+a <- numeric(length(sample_size))   
+trial_number <- 1000
+set.seed(123)
+
+for (k in seq_along(sample_size)) {
+  n <- sample_size[k]
+  cat("\n n =", n, "\n")
+  
+
+  bm <- benchmark(
+    sort(sample.int(n)), 
+    replications = trial_number,
+    columns = c("test", "replications", "elapsed")
+  )
+  
+  a[k] <- bm$elapsed / trial_number
+  cat("  a[", k, "] = ", a[k], "\n", sep = "")
+}
+
+names(a) <- paste0("n=", sample_size)
+print(a)
+
+t <- sample_size * log(sample_size)
+df <- data.frame(
+  n = sample_size,
+  a = a,
+  t = t
+)
+
+fit <- lm(a ~ t, data = df)
+summary(fit)
+
+plot(df$t, df$a,
+     main = "Scatter plot with regression line",
+     xlab = "t = n log(n)",
+     ylab = "Average sort() time (seconds)",
+     pch = 19, col = "blue")
+
+abline(fit, col = "red", lwd = 2)
+text(df$t, df$a, labels = df$n, pos = 4, cex = 0.8, col = "darkgreen")
+
+```
+We get the similar result, which also implies the linear relation between $a_n$ and $nlog n$.
+
+
+
+## Question(Exercise 6.4)
+White a function to compute a Monte Carlo estimate of the $Beta(3,3)$ cdf, and use this function to estimate $F(x)$ for $x=0.1,0.2,...,0.9$. Compare the estimates with the values returned by the pbeta function in R.
+
+## Answer
+Our aim is to estimate $\theta= \int_{0}^{x}u^2(1-u)^2du$. We use the control variate method.
+Let $g(u)=u^2(1-u)^2$ and $U\sim U(0,x)$, we can get $xg(U)$ as the unbiased estimator. Next we want to find $f(u)$.
+In order to make $f$ and $g$ correlated while keeping $f$ as simple as possible, we choose $f(u)=u^4$. And we first use MC to calculate some parameters.
+```{r}
+set.seed(123)
+n=1000
+u=runif(n)
+f=u^4
+g=u^2*(1-u)^2
+mean=mean(f)
+cstar=-cov(f,g)/var(f)
+print(c(mean,cstar))
+```
+
+Next we use control variate method to estimate $\theta$(note that $B(3,3)=1/30$).
+```{r}
+set.seed(123)
+m=10000
+value=c(0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9)
+F_vec <- numeric(length(value))
+for (k in seq_along(value)) {
+  x <- value[k]
+  u <- runif(m, 0, x)          
+  f <- u^4
+  g <- u^2 * (1 - u)^2
+  T <- x * g + cstar * (f - mean(f))
+  theta1 <- mean(T)
+  F <- 30 * theta1
+  F_vec[k] <- F 
+}
+print(F_vec)
+```
+At last, we use pbeta function to generate the value and make comparison.
+```{r}
+set.seed(123)
+pbeta_vec <- pbeta(value, shape1 = 3, shape2 = 3)
+
+df_compare <- data.frame(
+  x = value,
+  Simulation = F_vec,
+  PBeta = pbeta_vec
+)
+
+print(df_compare)
+```
+The values are quite similar.
+
+
+## Question(Exercise 6.6)
+Use antithetic variate approach to estimate $\theta=\int_{0}^{1} e^x dx$ and compare the variance with simple MC.
+
+## Answer
+We first use antithetic variate approach to estimate $\theta$ and compute the covariance and variance.
+```{r}
+set.seed(1234)
+n=10000
+u=runif(n)
+g1=exp(u[1:n/2])
+g2=exp(1-u[1:n/2])
+Cov=cov(g1,g2)
+Var1=var(g1+g2)
+theta1=mean(g1+g2)/2
+print(c(Cov,Var1))
+```
+We can see that $Cov(g_1,g_2)<0$, which implies that our method is valid for variance reduction.
+Next we show the variance comparison.
+```{r}
+g3=exp(u)
+theta2=mean(g3)
+print(c(theta1,theta2))
+Var2=var(g3)
+print(c(Var1,Var2,Var1/Var2))
+```
+The first row shows that two methods both estimate $\theta$ well. The second row shows that antithetic variate approach reduces most of the variance of simple MC.
+
+
+## Question(Exercise 6.13)
+Find two importantce functions that are "close" to $g(x)=\frac{x^2}{\sqrt{2\pi}}e^{-x^2/2}, \quad x>1$.
+And explain which of the funtion will produce less variance in estimating $\theta=\int_{1}^{\infty}g(x)dx$
+
+## Answer
+We first find two density functions that are similar with $g(x)$. We can choose $f_1(x)=e^{1/2}xe^{-x^2/2}, \quad x>1$ and $f_2(x)=\frac{1}{x^2}$ as the importance functions
+And we show the graph pf these three functions.
+```{r}
+f1 <- function(x) exp(1/2) * x * exp(-x^2/2)
+f2 <- function(x) 1 / (x^2)
+g  <- function(x) (x^2 / sqrt(2*pi)) * exp(-x^2/2)
+
+x <- seq(1, 10, length.out = 1000)
+
+plot(x, f1(x), type = "l", col = "red", lwd = 2,
+     ylim = c(0, max(f1(x), f2(x), g(x))),
+     xlab = "x", ylab = "Function value",
+     main = "f1(x), f2(x), g(x) on (1,10)")
+lines(x, f2(x), col = "blue", lwd = 2)
+lines(x, g(x), col = "darkgreen", lwd = 2)
+legend("topright", legend = c("f1(x)", "f2(x)", "g(x)"),
+       col = c("red","blue","darkgreen"), lwd = 2)
+
+x2=seq(1, 2, length.out = 1000)
+plot(x2, f1(x2)/g(x2), type = "l", col = "purple", lwd = 2,
+     ylim = c(0, max(f1(x2)/g(x2), f2(x2)/g(x2))),
+     xlab = "x", ylab = "Ratio",
+     main = "Ratios f1/g and f2/g on (1,10)")
+lines(x, f2(x)/g(x), col = "orange", lwd = 2)
+legend("topright", legend = c("f1(x)/g(x)", "f2(x)/g(x)"),
+       col = c("purple","orange"), lwd = 2)
+
+```
+From the graph we can see that $f_1/g$ is more like a constant, so we guess that $f_1(x)$ may produce less variance when generate $\theta$(because it is more similar to $g(x)$).
+Next we show the variance comparison.
+```{r}
+set.seed(12345)
+n=10000
+u=runif(n)
+x1=sqrt(1-2*log(1-u))
+theta_1=(x1^2 / sqrt(2*pi)) * exp(-x1^2/2)/(exp(1/2) * x1 * exp(-x1^2/2))
+Var1=var(theta_1)
+theta1=mean((x1^2 / sqrt(2*pi)) * exp(-x1^2/2)/(exp(1/2) * x1 * exp(-x1^2/2)))
+x2=1/(1-u)
+theta_2=(x2^2 / sqrt(2*pi)) * exp(-x2^2/2)/(1 / (x2^2))
+Var2=var(theta_2)
+theta2=mean((x2^2 / sqrt(2*pi)) * exp(-x2^2/2)/(1 / (x2^2)))
+print(c(theta1,theta2))
+print(c(Var1,Var2))
+```
+From the above results, we can get: the first row shows that our two importance function have the similar estimation results, the second row shows that the variance of the estimator getting from $f_1$ is much smaller than getting from $f_2$, which implies our conjecture is correct.
+
+
+## Question(Exercise 6.15)
+Obtain the stratified importance sampling estimate of $\theta=\int_{0}^{1} \frac{e^{x}}{1+x^2}dx$ and compare it with the result of Example 6.11.
+
+## Answer
+We just use the stratified importance sampling(The method in class, not in the book) method to compare the estimator and std and make comparison.
+```{r}
+set.seed(12345)
+M <- 10000        
+k <- 5              
+n <- M / k         
+
+f <- function(x)  exp(-x) / (1 + x^2) * (x > 0 & x < 1)
+
+theta_hat <- numeric(k)  
+var_hat <- numeric(k)     
+
+for (j in 1:k) {
+  a <- (j - 1) / k
+  b <- j / k
+  U <- runif(n, a, b)
+  Y <- (1 / k) * f(U)
+  theta_hat[j] <- mean(Y)
+  var_hat[j] <- var(Y) 
+}
+
+theta_strat <- sum(theta_hat)
+var_strat <- sum(var_hat)
+se_strat <- sqrt(var_strat)
+
+cat("Stratified importance sampling estimate:", theta_strat, "\n")
+cat("Estimated standard error:", se_strat, "\n")
+
+```
+From the result we can see that stratified importance sampling method has the similar estimator while has a smaller variance.
+
+
+## Question(Exercise 7.3)
+Plot the power curves for the t-test in Example 7.9 for sample sizes 10, 20, 30, 40, and 50, but omit the standard error bars. Plot the curve on the same graph, each in a different color or different line type, and include a legend. Comment on the relation between power and sample size.
+
+## Answer
+```{r}
+set.seed(123)
+n=c(10,20,30,40,50) 
+alpha=0.05
+m=1000
+mu0=500
+sigma=100 
+mu <- c(seq(450, 650, 10)) 
+M <- length(mu)
+power=mat <- matrix(0, nrow = length(n), ncol = M) 
+for(i in 1:length(n)){ 
+  p.hat=numeric(M) 
+  for(j in 1:M){ 
+    p1=numeric(m) 
+    for(k in 1:m){ 
+      X=rnorm(n[i],mu[j],sigma) 
+      ttest <- t.test(X, alternative = "greater", mu = mu0)
+      p1[k] <- ttest$p.value } 
+    p.hat[j]=mean(p1<alpha)} 
+  power[i,]=p.hat}
+
+
+library(ggplot2)
+library(reshape2)
+
+df <- data.frame(mu = mu, t(power))
+colnames(df)[-1] <- paste0("n=", n)
+df_long <- melt(df, id.vars = "mu", variable.name = "SampleSize", value.name = "Power")
+
+ggplot(df_long, aes(x = mu, y = Power, color = SampleSize)) +
+  geom_line(size = 1.2) +
+  geom_hline(yintercept = 0.05, linetype = "dashed", color = "gray") +
+  labs(title = "Power Curves for Different Sample Sizes",
+       x = expression(mu), y = "Power") +
+  theme_minimal(base_size = 14)
+
+```
+From the result we can see that: the power is big when n is small at $\mu<\mu_o$ while the power is big when n is big at $\mu>\mu_0$.
+
+
+## Question(Exercise 7.6)
+Suppose a 95% symmetric t-interval is applied to estimate a mean, but the sample data are non-normal. Then the probability that the confidence interval covers the mean is not necessarily equal to 0.95. Use a Monte Carlo experiment to estimate the coverage probability of the t-interval for random samples of χ2(2) data with sample size n = 20. Compare your t-interval results with the simulation results in Example 7.4.
+
+## Answer 
+```{r}
+set.seed(123)
+mu0 <- 2
+m <- 10000
+n <- 20
+df <- 2
+alpha <- 0.05
+
+UCL <- numeric(m)
+LCL <- numeric(m)
+
+for(i in 1:m){
+  X <- rchisq(n, df)
+  se <- sd(X) / sqrt(n) 
+  LCL[i] <- mean(X) + se * qt(alpha/2, df = n-1)
+  UCL[i] <- mean(X) + se * qt(1-alpha/2, df = n-1)
+}
+
+prob <- mean((mu0 > LCL) & (mu0 < UCL))
+print(prob)
+```
+We first show the mean estimation. We can see the probability is not very close to $\alpha$ when $n=20$, but it will get better as n gets bigger.
+
+
+```{r}
+n <- 20
+alpha <- .05
+sigma=2
+x <- rnorm(n, mean=0, sd=sigma)
+UCL <- (n-1) * var(x) / qchisq(alpha, df=n-1)
+prob=mean(sigma^2<UCL)
+print(prob)
+```
+T-test may perform better than Chisq-test during to CLT.
+
+
+## Question(Exercise 7.A)
+Use Monte Carlo simulation to investigate whether the empirical Type I error rate of the t-test is approximately equal to the nominal significance level α, when the sampled population is non-normal. 
+The t-test is robust to mild departures from normality. Discuss the simulation results for the cases where the sampled population is (i) χ2(1), (ii) Uniform(0,2), and (iii) Exponential(rate=1). In each case, test H0 : $\mu=\mu_0$ vs H0 : $\mu\ne \mu_0$ , where µ0 is the mean of χ2(1), Uniform(0,2), and Exponential(1), respectively.
+
+## Answer
+Chisq case
+```{r}
+mu0 <- 1
+n_vec <- c(20, 100, 1000)
+alpha_vec <- c(0.5, 0.25, 0.1, 0.05)
+m <- 10000 
+
+coverage <- matrix(0, nrow = length(n_vec), ncol = length(alpha_vec),
+                   dimnames = list(paste0("n=", n_vec),
+                                   paste0("alpha=", alpha_vec)))
+
+set.seed(123)  
+
+for (i in seq_along(n_vec)) {
+  n <- n_vec[i]
+  for (j in seq_along(alpha_vec)) {
+    alpha <- alpha_vec[j]
+    
+    count <- numeric(m) 
+    for (k in 1:m) {
+      X <- rchisq(n, df = 1)
+      se <- sd(X)/sqrt(n)
+      
+      LCL <- mean(X) + se * qt(alpha/2, df = n-1)
+      UCL <- mean(X) + se * qt(1-alpha/2, df = n-1)
+      
+      count[k] <- (mu0 > LCL) & (mu0 < UCL)
+    }
+    
+    coverage[i, j] <- mean(count)
+  }
+}
+
+print(coverage)
+
+```
+
+Uniform case
+```{r}
+mu0 <- 1
+n_vec <- c(20, 100, 1000)
+alpha_vec <- c(0.5, 0.25, 0.1, 0.05)
+m <- 10000 
+
+coverage <- matrix(0, nrow = length(n_vec), ncol = length(alpha_vec),
+                   dimnames = list(paste0("n=", n_vec),
+                                   paste0("alpha=", alpha_vec)))
+
+set.seed(123)  
+
+for (i in seq_along(n_vec)) {
+  n <- n_vec[i]
+  for (j in seq_along(alpha_vec)) {
+    alpha <- alpha_vec[j]
+    
+    count <- numeric(m) 
+    for (k in 1:m) {
+      X <- runif(n,0,2)
+      se <- sd(X)/sqrt(n)
+      
+      LCL <- mean(X) + se * qt(alpha/2, df = n-1)
+      UCL <- mean(X) + se * qt(1-alpha/2, df = n-1)
+      
+      count[k] <- (mu0 > LCL) & (mu0 < UCL)
+    }
+    
+    coverage[i, j] <- mean(count)
+  }
+}
+
+print(coverage)
+
+```
+
+Exp case
+```{r}
+mu0 <- 1
+n_vec <- c(20, 100, 1000)
+alpha_vec <- c(0.5, 0.25, 0.1, 0.05)
+m <- 10000 
+
+coverage <- matrix(0, nrow = length(n_vec), ncol = length(alpha_vec),
+                   dimnames = list(paste0("n=", n_vec),
+                                   paste0("alpha=", alpha_vec)))
+
+set.seed(123)  
+
+for (i in seq_along(n_vec)) {
+  n <- n_vec[i]
+  for (j in seq_along(alpha_vec)) {
+    alpha <- alpha_vec[j]
+    
+    count <- numeric(m) 
+    for (k in 1:m) {
+      X <- rexp(n,1)
+      se <- sd(X)/sqrt(n)
+      
+      LCL <- mean(X) + se * qt(alpha/2, df = n-1)
+      UCL <- mean(X) + se * qt(1-alpha/2, df = n-1)
+      
+      count[k] <- (mu0 > LCL) & (mu0 < UCL)
+    }
+    
+    coverage[i, j] <- mean(count)
+  }
+}
+
+print(coverage)
+
+```
+
+From the results we can see that the t-test peforms well when n is big enough.
+
+
+## Question
+Of N =1000 hypotheses, 950 are null and 50 are alternative. The p-value under any null hypothesis is uniformly distributed(use the R function runif), and the p-value under any alternative hypothesis follows the beta distribution with parameter 0.1 and 1 (use the R function rbeta). 
+Obtain Bonferroni adjusted p-values and B-H adjusted p-values. Calculate $FWER$, $FDR$, and $TPR$ under nominal level $\alpha = 0.1$ for each of the two adjustment methods based on m = 10,000 simulation replicates. 
+You should output the 6 numbers to a 3 ×2 table (column names: Bonferroni correction, B-H correction; row names: FWER, FDR, TPR). Comment the results.
+
+## Answer
+We first calculate the two adjusted p-values separately(Assume we know which are null hypothesis, but it's not practical in real cases).
+```{r}
+N=1000
+N0=950
+N1=50
+p0base=runif(N0,0,1)
+p1base=rbeta(N1,0.1,1)
+p0=sort(p0base)
+p1=sort(p1base)
+p0bon=p.adjust(p0,method = 'bonferroni')
+p0bh=p.adjust(p0,method='fdr')
+p1bon=p.adjust(p1,method = 'bonferroni')
+p1bh=p.adjust(p1,method='fdr')
+cat("Bonferroni_1：", head(p0bon, 10), "\n")
+cat("B-H_1：", head(p0bh, 10), "\n")
+cat("Bonferroni_2：", head(p1bon, 10), "\n")
+cat("B-H_2：", head(p1bh, 10), "\n")
+```
+Next we repeat the simulation before(we do the adjust together, because in real case, we don't know which are the null hypothesis p0) 10000 tiems and calculate $FWER$, $FDR$ and $TPR$. Last we draw the table.
+```{r}
+set.seed(123)
+N <- 1000
+N0 <- 950
+N1 <- 50
+m <- 10000
+alpha <- 0.1
+
+FWER_bon <- FDR_bon <- TPR_bon <- numeric(m)
+FWER_bh <- FDR_bh <- TPR_bh <- numeric(m)
+
+for (i in 1:m) {
+  p0 <- runif(N0, 0, 1)
+  p1 <- rbeta(N1, 0.1, 1)
+  p <- c(p0, p1)
+  truth <- c(rep(0, N0), rep(1, N1))
+  
+  p_bon <- p.adjust(p, method = "bonferroni")
+  p_bh <- p.adjust(p, method = "fdr")
+  
+  reject_bon <- p_bon < alpha
+  reject_bh <- p_bh < alpha
+  
+  FWER_bon[i] <- any(reject_bon & (truth == 0))
+  FWER_bh[i] <- any(reject_bh & (truth == 0))
+  
+  FDR_bon[i] <- ifelse(sum(reject_bon) == 0, 0,
+                       sum(reject_bon & (truth == 0)) / sum(reject_bon))
+  FDR_bh[i] <- ifelse(sum(reject_bh) == 0, 0,
+                      sum(reject_bh & (truth == 0)) / sum(reject_bh))
+  
+  TPR_bon[i] <- sum(reject_bon & (truth == 1)) / N1
+  TPR_bh[i] <- sum(reject_bh & (truth == 1)) / N1
+}
+
+output <- matrix(c(mean(FWER_bon), mean(FDR_bon), mean(TPR_bon),
+                   mean(FWER_bh), mean(FDR_bh), mean(TPR_bh)),
+                 nrow = 3, byrow = FALSE,
+                 dimnames = list(c("FWER", "FDR", "TPR"),
+                                 c("Bonferroni correction", "B-H correction")))
+print(output, digits = 4)
+
+```
+Comment: From the results we can see that B-H correction has all the smaller indicators than Bonferroni correction. Because Bonferroni is a very conservative correction, it control the times when we reject $H_0$ strictly. So it has a very low $FDR$.
+While B-H correction is designed for only control $FDR$(as we can see, its $FDR$ is close to $\alpha$), so it has much higher $FWER$ and $TPR$. It also has litte higher $FDR$ because from the definition we can easily see that Bonferroni is more strict in $FDR$.
+
+
+## Question(Exercise 8.4)
+Refer to the air-conditioning data set aircondit provided in the boot package. The 12 observations are the times in hours between failures of air-conditioning equipment:
+ $$3,5,7,18,43,85,91,98,100,130,230,487.$$
+Assume that the times between failures follow an exponential model Exp(λ). Obtain the MLE of the hazard rate λ and use bootstrap to estimate the bias and standard error of the estimate.
+
+## Answer 
+We can easily get the MLE estimator $\hat{\lambda}=1/\bar{X}$(But in this case, it's too small, so we think about $\theta=1/\lambda$). Now we set 10000 times of bootstrap to estimate the bias and standard error.
+```{r}
+set.seed(123)
+X=c(3,5,7,18,43,85,91,98,100,130,230,487)
+B=10000
+theta=mean(X)
+thetaboot=numeric(B)
+for(i in 1:B){
+  xstar=sample(X,replace=TRUE)
+  thetaboot[i]=mean(xstar)
+}
+round(c(bias=mean(thetaboot)-theta,sdboot=sd(thetaboot),sdsamp=mean(X)/sqrt(length(X))),3)
+```
+
+
+## Question(Exercise 8.7)
+Consider the five-dimensional scores data of 88 students from Exercise 8.6. Let $\Sigma$ be the $5\times 5$ population covariance matrix with positive eigenvalues $\lambda_1 > \lambda_2 > \dots > \lambda_5$.
+In principal components analysis (PCA), define
+$\theta = \frac{\lambda_1}{\sum_{j=1}^{5} \lambda_j}$, which measures the proportion of total variance explained by the first principal component.
+Let $\hat{\Sigma}$ be the sample covariance matrix (MLE) and
+$\hat{\lambda}_1 > \dots > \hat{\lambda}_5$ its eigenvalues.
+Then the sample estimate of $\theta$ is
+$\hat{\theta} = \frac{\hat{\lambda}_1}{\sum_{j=1}^{5} \hat{\lambda}_j}$.
+We need to:
+1. Compute the sample estimate $\hat{\theta}$ from the data.
+2. Use the bootstrap method to estimate the bias of $\hat{\theta}$.
+3. Use the bootstrap method to estimate the standard error of $\hat{\theta}$.
+
+## Answer 
+It's easily to get the MLE $\hat{\Sigma}=(n-1)cov(X)/n$. Next we can use "eigen" to calculate the eigenvalues and use bootstrap to estimate.
+```{r}
+set.seed(123)
+library(bootstrap)
+data(scor)
+n=nrow(scor)
+SigmaMLE=(n-1)*cov(scor)/n
+eig <- eigen(SigmaMLE)
+theta<- eig$values[1] / sum(eig$values)
+B=10000
+thetaboot=numeric(B)
+for(i in 1:B){
+  indices <- sample(1:n, size = n, replace = TRUE)
+  d <- scor[indices, ]
+  Sigmaboot <- (n-1)/n * cov(d)
+  eigboot <- eigen(Sigmaboot)
+  thetaboot[i] <- eigboot$values[1] / sum(eigboot$values)
+}
+round(c(sample_theta=theta,bias=mean(thetaboot)-theta,sd=sd(thetaboot)),3)
+
+```
+From the results we can see that bootstrap estimates really well.
+
+
+
+## Question
+Suppose the population follows an exponential distribution with rate parameter $\lambda$. The maximum likelihood estimator (MLE) of $\lambda$ is given by $\hat{\lambda} = 1 / \bar{X}$, where $\bar{X}$ is the sample mean.
+It can be shown that $E[\hat{\lambda}] = \lambda n / (n - 1)$, so that the estimation bias is $Bias(\hat{\lambda}) = \lambda / (n - 1)$. The standard error of $\hat{\lambda}$ is $SE(\hat{\lambda}) = \lambda n / \big[(n - 1)\sqrt{n - 2}\big]$.
+A simulation study was conducted to verify the performance of the bootstrap method with the following setup:  
+- True parameter value: $\lambda = 2$
+- Sample sizes: $n = 5,\,10,\,20$
+- Number of bootstrap replicates: $B = 1000$
+- Number of Monte Carlo repetitions: $m = 1000$
+For each setting, the bootstrap bias and bootstrap standard error were computed and compared with their theoretical counterparts.  
+The results demonstrate how well the bootstrap method approximates the true sampling distribution of $\hat{\lambda}$.
+
+## Answer
+We just use bootstrap to estimate the statistics and compare then with real values.
+```{r}
+set.seed(123)
+library(boot)
+lambda=2
+n=c(5,10,20)
+B=1000
+m=1000
+bias=numeric(length(n))
+sd=numeric(length(n))
+for(i in 1:length(n)){
+  bootbias=numeric(m)
+  bootsd=numeric(m)
+  k=n[i]
+  for(j in 1:m){
+    X=rexp(k,rate=lambda)
+    hatlambda=1/mean(X)
+    boot_lambda=function(data=X,indices){
+      1/mean(data[indices])
+    }
+    results=boot(data=X,statistic=boot_lambda,R=B)
+    bootbias[j]=mean(results$t)- hatlambda
+    bootsd[j]=sd(results$t)
+  }
+  bias[i]=mean(bootbias)
+  sd[i]=mean(bootsd)
+  
+  print(round(c(sample_size=n[i],true_bias=lambda/(n[i]-1),boot_bias=bias[i],true_sd=lambda*n[i]/((n[i]-1)*sqrt(n[i]-2)),boot_sd=sd[i]),5))
+}
+
+```
+From the results, we can see that when n is small(n=5), the result is not good, but as n gets larger, the results get better. When $n=20$, both bias and standard error are fitted very well.
+
+
+## Question(Exercise 8.8)
+Refer to Exercise 8.7(last homework). Obtain the jackknife estimates of bias and standard error of $\hat{\theta}$.
+
+## Answer
+The only problem is that how can we do "leave-one-out" for a matrix?
+As this technique is used for samples, we can just delete one row in this matrix each time.
+```{r}
+set.seed(123)
+library(bootstrap)
+data(scor)
+n <- nrow(scor)
+SigmaMLE <- (n - 1) / n * cov(scor)
+eig <- eigen(SigmaMLE)
+theta_hat <- eig$values[1] / sum(eig$values)
+
+theta_jack <- numeric(n)
+
+for (i in 1:n) {
+  d_minus_i <- scor[-i, ]  
+  Sigma_i <- (n - 1) / (n - 1) * cov(d_minus_i) 
+  eig_i <- eigen(Sigma_i)
+  theta_jack[i] <- eig_i$values[1] / sum(eig_i$values)
+}
+
+theta_bar <- mean(theta_jack)
+bias_jack <- (n - 1) * (theta_bar - theta_hat)
+se_jack <- sqrt((n - 1) / n * sum((theta_jack - theta_bar)^2))
+
+round(c(theta_hat = theta_hat, bias_jack = bias_jack, se_jack = se_jack), 4)
+
+```
+Next we post the results in last homework and make comparison
+```{r}
+theta<- eig$values[1] / sum(eig$values)
+B=10000
+thetaboot=numeric(B)
+for(i in 1:B){
+  indices <- sample(1:n, size = n, replace = TRUE)
+  d <- scor[indices, ]
+  Sigmaboot <- (n-1)/n * cov(d)
+  eigboot <- eigen(Sigmaboot)
+  thetaboot[i] <- eigboot$values[1] / sum(eigboot$values)
+}
+round(c(sample_theta=theta,bias=mean(thetaboot)-theta,sd=sd(thetaboot)),3)
+
+```
+From the results we can see that this two methos almost have the same performance on the "score" data.
+
+
+## Question(Exercise 8.11)
+In Example 8.17, leave-one-out (n-fold) cross validation was used to select the best fitting model. Use leave-two-out cross validation to compare the models.
+
+## Answer 
+```{r}
+set.seed(123)
+library(DAAG)
+data(ironslag)
+attach(ironslag)
+
+n <- length(magnetic)
+
+e1 <- e2 <- e3 <- e4 <- numeric(choose(n, 2))
+count <- 0
+
+for (i in 1:(n - 1)) {
+  for (j in (i + 1):n) {
+    
+    train_index <- setdiff(1:n, c(i, j))
+
+    x_train <- chemical[train_index]
+    y_train <- magnetic[train_index]
+
+    J1 <- lm(y_train ~ x_train)
+    yhat_i <- J1$coef[1] + J1$coef[2] * chemical[i]
+    yhat_j <- J1$coef[1] + J1$coef[2] * chemical[j]
+    e1_i <- magnetic[i] - yhat_i
+    e1_j <- magnetic[j] - yhat_j
+
+    J2 <- lm(y_train ~ x_train + I(x_train^2))
+    yhat2_i <- J2$coef[1] + J2$coef[2]*chemical[i] + J2$coef[3]*chemical[i]^2
+    yhat2_j <- J2$coef[1] + J2$coef[2]*chemical[j] + J2$coef[3]*chemical[j]^2
+    e2_i <- magnetic[i] - yhat2_i
+    e2_j <- magnetic[j] - yhat2_j
+
+    J3 <- lm(log(y_train) ~ x_train)
+    yhat3_i <- exp(J3$coef[1] + J3$coef[2]*chemical[i])
+    yhat3_j <- exp(J3$coef[1] + J3$coef[2]*chemical[j])
+    e3_i <- magnetic[i] - yhat3_i
+    e3_j <- magnetic[j] - yhat3_j
+
+    J4 <- lm(log(y_train) ~ log(x_train))
+    yhat4_i <- exp(J4$coef[1] + J4$coef[2]*log(chemical[i]))
+    yhat4_j <- exp(J4$coef[1] + J4$coef[2]*log(chemical[j]))
+    e4_i <- magnetic[i] - yhat4_i
+    e4_j <- magnetic[j] - yhat4_j
+
+    count <- count + 1
+    e1[count] <- mean(c(e1_i^2, e1_j^2))
+    e2[count] <- mean(c(e2_i^2, e2_j^2))
+    e3[count] <- mean(c(e3_i^2, e3_j^2))
+    e4[count] <- mean(c(e4_i^2, e4_j^2))
+  }
+}
+
+LTOCV1 <- mean(e1)
+LTOCV2 <- mean(e2)
+LTOCV3 <- mean(e3)
+LTOCV4 <- mean(e4)
+
+round(c(LTOCV1, LTOCV2, LTOCV3, LTOCV4), 4)
+
+```
+From the results we can see that Quadratic model performs best while Log-log model is the worst.
+
+Next we show the leave-one-out results
+```{r}
+library(DAAG)
+data(ironslag)
+attach(ironslag)
+
+n <- length(magnetic)
+
+e1 <- e2 <- e3 <- e4 <- numeric(n)
+
+for (k in 1:n) {
+
+  y <- magnetic[-k]
+  x <- chemical[-k]
+
+  J1 <- lm(y ~ x)
+  yhat1 <- J1$coef[1] + J1$coef[2] * chemical[k]
+  e1[k] <- magnetic[k] - yhat1
+
+  J2 <- lm(y ~ x + I(x^2))
+  yhat2 <- J2$coef[1] + J2$coef[2]*chemical[k] + J2$coef[3]*chemical[k]^2
+  e2[k] <- magnetic[k] - yhat2
+
+  J3 <- lm(log(y) ~ x)
+  logyhat3 <- J3$coef[1] + J3$coef[2]*chemical[k]
+  yhat3 <- exp(logyhat3)
+  e3[k] <- magnetic[k] - yhat3
+
+  J4 <- lm(log(y) ~ log(x))
+  logyhat4 <- J4$coef[1] + J4$coef[2]*log(chemical[k])
+  yhat4 <- exp(logyhat4)
+  e4[k] <- magnetic[k] - yhat4
+}
+
+LOOCV1 <- mean(e1^2)
+LOOCV2 <- mean(e2^2)
+LOOCV3 <- mean(e3^2)
+LOOCV4 <- mean(e4^2)
+
+round(c(LOOCV1, LOOCV2, LOOCV3, LOOCV4), 4)
+
+```
+From the results we can see that there is almost no difference between two results.
+
+
+## Question(Exercise 8.A)
+Conduct a Monte Carlo study to estimate the coverage probabilities of the standard normal bootstrap confidence interval, the basic bootstrap confidence interval, and the percentile confidence interval. Sample from a normal population and check the empirical coverage rates for the sample mean. 
+Find the proportion of times that the confidence intervals miss on the left, and the porportion of times that the confidence intervals miss on the right.
+
+## Answer
+We set $X\sim N(0,1)$ and use $\hat{X}$ to estimate the mean $\mu=0$. We calculate three CIs respectively for $m=1000$ times and see the converage rates.
+```{r}
+set.seed(123)
+m=1000
+n=100
+B=10000
+mu=0
+sigma=1
+ci.norm<-ci.basic<-ci.perc<-matrix(NA,m,2)
+
+for(i in 1:m){
+  X=rnorm(n,mu,sigma)
+  boot_mean=function(data=X,indices){
+    mean(data[indices])
+  }
+  results=boot(data=X,statistic = boot_mean,R=B)
+  ci=boot.ci(results,type=c("norm","basic","perc"))
+  ci.norm[i,]<-ci$norm[2:3];ci.basic[i,]<-ci$basic[4:5]
+  ci.perc[i,]<-ci$percent[4:5]
+}
+cat('\nCoverage probabilities:\n')
+cat('  norm  =', mean(ci.norm[,1] <= mu & ci.norm[,2] >= mu), '\n')
+cat('  basic =', mean(ci.basic[,1] <= mu & ci.basic[,2] >= mu), '\n')
+cat('  perc  =', mean(ci.perc[,1] <= mu & ci.perc[,2] >= mu), '\n')
+
+cat('\nLeft miss proportions:\n')
+cat('  norm  =', mean(ci.norm[,2] < mu), '\n')
+cat('  basic =', mean(ci.basic[,2] < mu), '\n')
+cat('  perc  =', mean(ci.perc[,2] < mu), '\n')
+
+cat('\nRight miss proportions:\n')
+cat('  norm  =', mean(ci.norm[,1] > mu), '\n')
+cat('  basic =', mean(ci.basic[,1] > mu), '\n')
+cat('  perc  =', mean(ci.perc[,1] > mu), '\n')
+
+
+```
+From the results we can see that the results of three CI are pretty close, maybe it's because we set $n=100$ is large enough, while in class $n=10$. 
+
+
+## Question(Exercise 10.3)
+Implement the two-sample Cramér-von Mises test for equal distributions as a permutation test using (10.14). Apply the test to the data in Examples 10.1 and 10.2.
+
+## Answer
+We first write a function to realize the two-sample Cramér-von Mises test.
+```{r}
+library(boot)
+
+cramer_von_mises_boot <- function(X, Y, B = 9999, do_plot = TRUE) {
+  n1 <- length(X)
+  n2 <- length(Y)
+  z <- c(X, Y)
+  sizes <- c(n1, n2)
+  N <- n1 + n2
+
+  Tn <- function(data, indices, sizes) {
+    z_perm <- data[indices]    
+    n1 <- sizes[1]
+    n2 <- sizes[2]
+    N <- n1 + n2
+
+    pooled_ranks <- rank(z_perm)
+
+    g1_vals <- z_perm[1:n1]
+    g2_vals <- z_perm[(n1 + 1):N]
+
+    ord1 <- order(g1_vals)              
+    ord2 <- order(g2_vals)
+
+    r1_sorted <- pooled_ranks[1:n1][ord1] 
+    r2_sorted <- pooled_ranks[(n1 + 1):N][ord2] 
+
+    U <- n1 * sum((r1_sorted - seq_len(n1))^2) + 
+         n2 * sum((r2_sorted - seq_len(n2))^2)
+
+    W2 <- U / (n1 * n2 * (n1 + n2)) - (4 * n1 * n2 - 1) / (6 * (n1 + n2))
+    return(W2)
+  }
+
+  boot.obj <- boot::boot(
+    data = z,
+    statistic = Tn,
+    R = B,
+    sim = "permutation",
+    sizes = sizes
+  )
+
+  W2_obs  <- boot.obj$t0
+  W2_perm <- as.vector(boot.obj$t)
+  p_value <- mean(W2_perm >= W2_obs)
+
+  if (isTRUE(do_plot)) {
+    hist(W2_perm, breaks = 30, col = "lightblue",
+         main = "Permutation Distribution of W² (boot)",
+         xlab = expression(W^2))
+    abline(v = W2_obs, col = "red", lwd = 2)
+    legend("topright",
+           legend = sprintf("Observed W² = %.4f\np = %.4f", W2_obs, p_value),
+           bty = "n")
+  }
+
+  return(list(W2_obs = W2_obs, p_value = p_value, boot_obj = boot.obj))
+}
+
+```
+
+Next we apply our method to the chicken data.
+```{r}
+set.seed(123)
+attach(chickwts)
+x <- sort(weight[feed == "soybean"])
+y <- sort(weight[feed == "linseed"])
+detach(chickwts)
+cramer_von_mises_boot(x,y)
+```
+From the results we can see that the performances between our method and methods in examples are a little bit difference. Our method is more strict in distinguishing two samples' difference.
+
+
+## Question(Exercise 10.7)
+The Count 5 test for equal variances in Section 7.4 is based on the maximum number of extreme points. Example 7.15 shows that the Count 5 criterion is not applicable for unequal sample sizes. Implement a permutation test for equal variance based on the maximum number of extreme points that applies when sample sizes are not necessarily equal. Repeat Example 7.15 using the permutation test.
+
+## Answer
+We can easily use permutation to improve this method.
+We first copy the results from Example 7.15
+```{r}
+set.seed(123)
+count5test <- function(x, y) {
+ X <- x- mean(x)
+ Y <- y- mean(y)
+ outx <- sum(X > max(Y)) + sum(X < min(Y))
+ outy <- sum(Y > max(X)) + sum(Y < min(X))
+ # return 1 (reject) or 0 (do not reject H0)
+ return(as.integer(max(c(outx, outy)) > 5))
+ }
+n1 <- 20
+n2 <- 30
+mu1 <- mu2 <- 0
+sigma1 <- sigma2 <- 1
+m <- 10000
+alphahat <- mean(replicate(m, expr={
+x <- rnorm(n1, mu1, sigma1)
+y <- rnorm(n2, mu2, sigma2)
+x <- x- mean(x) #centered by sample mean
+y <- y- mean(y)
+count5test(x, y)}))
+print(alphahat)
+
+```
+We can see that the results is not smaller than 0.0625, which shows that the Count 5 criterion is not applicable for unequal sample sizes.
+Next we use permutation to make improvement. The main point is about the count number, we no longer use 5 as the threshold, instead we use permutation to choose the number.
+```{r}
+set.seed(123)
+count5_stat <- function(X, Y) {
+  outx <- sum(X > max(Y)) + sum(X < min(Y))
+  outy <- sum(Y > max(X)) + sum(Y < min(X))
+  return(max(outx, outy))
+}
+
+count5_perm <- function(x, y, B = 9999, alpha = 0.0625) {
+  X <- x - mean(x)
+  Y <- y - mean(y)
+  n1 <- length(X)
+  n2 <- length(Y)
+  N <- n1 + n2
+
+  pooled_data <- c(X, Y)
+  
+  T_obs <- count5_stat(X, Y)
+  
+  perm_stats <- replicate(B, expr = {
+    perm_indices <- sample(N, size = n1, replace = FALSE)
+    perm_X <- pooled_data[perm_indices]
+    perm_Y <- pooled_data[-perm_indices]
+    count5_stat(perm_X, perm_Y)
+  })
+  
+  p_value <- mean(perm_stats >= T_obs)
+  
+  reject <- as.integer(p_value < alpha)
+
+  return(list(
+    T_obs = T_obs,
+    p_value = p_value,
+    reject = reject,
+    perm_stats = perm_stats,
+    alpha = alpha
+  ))
+}
+
+n1 <- 20
+n2 <- 30
+mu1 <- mu2 <- 0
+sigma1 <- sigma2 <- 1
+m <- 1000 
+alpha <- 0.0625
+
+alphahat <- mean(replicate(m, expr = {
+  x <- rnorm(n1, mu1, sigma1)
+  y <- rnorm(n2, mu2, sigma2)
+  count5_perm(x, y, B = 999, alpha = alpha)$reject
+}))
+
+cat(sprintf(" Error I：%.4f(α=%.2f)\n", alphahat, alpha))
+```
+We control the Type I error.
+
+
+
+## Question
+
+Consider the model: $P(Y=1|X_1, X_2, X_3) = \frac{1}{1+e^{-(a+b_1X_1+b_2X_2+b_3X_3)}}$, where $X_1 \sim Pois(1)$, $X_2 \sim Exp(1)$, $X_3 \sim B(1, 0.5)$.\par
+
+(1) Write a R function to get the results in slide 11. Input $N, b_1, b_2, b_3, f_0$, output $\alpha$.
+
+(2) Use the above function, where $N=10^6, b_1=1, b_2=1, b_3=-1$ and $f_0=0.1, 0.01, 0.001, 0.0001$.
+
+(3) Plot $-\log f_0$ vs $\alpha$.
+
+## Answer
+We first use Monte-Carlo and Uniroot to build a root-solution-function.\par
+
+```{r}
+logistic=function(N,b1,b2,b3,f0){
+  X1=rpois(N,1)
+  X2=rexp(N,1)
+  X3=rbinom(N,1,0.5)
+  
+  g=function(z){
+    tmp<-exp(-z-b1*X1-b2*X2-b3*X3); p<-1/(1+tmp)
+    mean(p)-f0
+  }
+  
+  root=uniroot(g,c(-20,1))
+  return(alpha=root$root)
+}
+```
+\vspace{1em}
+We use curve function to help us choose the interval $[-10,1]$:\par
+```{r}
+N=1000
+b1=1
+b2=1
+b3=-1
+f0=0.1
+  X1=rpois(N,1)
+  X2=rexp(N,1)
+  X3=rbinom(N,1,0.5)
+  
+  g=function(z){
+    tmp<-exp(-z-b1*X1-b2*X2-b3*X3); p<-1/(1+tmp)
+    mean(p)-f0
+  }
+  g_vec <- Vectorize(g)
+  curve(g_vec,-20,1)
+  
+```
+\vspace{1em}
+Next we use our function to get the results.\par
+```{r}
+set.seed(123)
+N=1e6
+b1=1
+b2=1
+b3=-1
+f0=c(0.1,0.01,0.001,0.0001)
+alpha=numeric(length(f0))
+for(i in 1:length(f0)){
+  alpha[i]=logistic(N,b1,b2,b3,f0[i])
+}
+print(alpha)
+```
+\vspace{1em}
+Last, we draw the picture of $-logf_0$ vs $\alpha$\par
+```{r}
+plot(
+  x=alpha,
+  y=-log(f0),
+  main="alpha vs -logf0",
+  xlab="alpha",
+  ylab="-logf0"
+)
+
+lm_fit=lm(-log(f0)~alpha)
+abline(
+  lm_fit,   
+  col = "red", 
+  lwd = 2,    
+  lty = 1         
+)
+
+```
+\vspace{1em}
+From the result we can see that $\alpha$ and $-logf_0$ have a strong linear relation.
+
+
+## Question(Exercise 11.6)
+Implement a random walk Metropolis sampler for generating the standard Laplace distribution (see Exercise 3.3.2). For the increment, simulate from a normal distribution. Compare the chains generated when different variances are used for the proposal distribution. 
+Also, compute the acceptance rates of each chain. 
+Use the Gelman-Rubin method to monitor convergence of the chain, and run the chain until it converges approximately to the target distribution according to $\hat{R}<1.2$.
+
+## Answer
+The Laplace distribution has the density $f(x)=\frac{1}{2}e^{-|x|}, x\in R$.\par
+\vspace{1em}
+The process between the book and the class may be a little bit different. We use the process defined in class.\par
+\vspace{1em}
+We assume the proposal distribution is normal, that is, generating $Y$ from $N(X_n,\sigma^2)$, and accept when $U\leq \beta(X_{n-1},Y)$.\par
+```{r}
+set.seed(123)
+
+sd <- c(1, 2, 4)
+B <- 4000
+chains <- list()
+
+for (i in 1:length(sd)) {
+  Xt <- numeric(B + 1)
+  Xt[1] <- 0
+  accept <- 0 
+  
+  for (j in 1:B) {
+    Y <- rnorm(1, Xt[j], sd[i])
+    U <- runif(1)
+    beta <- exp(-abs(Y) + abs(Xt[j]))
+    
+    if (U <= beta) {
+      Xt[j + 1] <- Y
+      accept <- accept + 1
+    } else {
+      Xt[j + 1] <- Xt[j]
+    }
+  }
+  
+  chains[[i]] <- Xt
+
+  cat("Proposal SD =", sd[i], 
+      "Acceptance rate =", round(accept / B, 3), "\n")
+}
+
+colors <- c("red", "blue", "forestgreen")
+plot(NULL, type = "n", xlim = c(0, B), ylim = range(unlist(chains)),
+     xlab = "Iteration", ylab = "X", main = "Random Walk Metropolis Chains")
+
+for (i in 1:length(sd)) {
+  lines(chains[[i]], col = colors[i], lwd = 1.2)
+}
+
+legend("topright", legend = paste("SD =", sd),
+       col = colors, lwd = 2, bty = "n")
+
+```
+From the results we can see that three chains tends to converge to the same results. But as the variance gets bigger, the acceptance rate gets smaller.\par
+\vspace{1em}
+Next we want to use G-R method(use sample mean) to study the converge property(In this problem, we study the converge property between the above three chains, say, if they converge to the same distribution. You can also generate a couple of chains from the same variance and study the converge property, the code is similar).\par
+```{r}
+gelman_rubin <- function(chains, max_iter = NULL) {
+  m <- length(chains)
+  n <- length(chains[[1]])
+  
+  if (!is.null(max_iter)) {
+    n <- max_iter
+    chains <- lapply(chains, function(x) x[1:n])
+  }
+
+  means <- sapply(chains, mean)
+  overall_mean <- mean(means)
+
+  B <- n * var(means)
+
+  W <- mean(sapply(chains, var))
+
+  V_hat <- ((n - 1) / n) * W + (1 / n) * B
+  
+  R_hat <- sqrt(V_hat / W)
+  return(R_hat)
+}
+
+steps <- seq(100, B + 1, by = 20)   
+R_vals <- numeric(length(steps))
+
+for (k in 1:length(steps)) {
+  R_vals[k] <- gelman_rubin(chains, max_iter = steps[k])
+}
+
+plot(steps, R_vals, type = "l", lwd = 1, col = "blue",
+     xlab = "Number of samples", ylab = expression(hat(R)),
+     main = "Gelman-Rubin Statistic (Manual Calculation)")
+
+
+abline(h = 1.2, col = "red", lwd = 2, lty = 2)
+text(x = max(steps)*0.9, y = 1.22, labels = "Threshold = 1.2", col = "red", pos = 3)
+abline(h = 1, col = "red", lty = 3)
+
+
+```
+From the results we can see that by Gelman-Rubin method, the three chains converge to the same distribution.
+
+
+## Question(Exercise 11.10)
+Consider the bivariate density
+$$
+f(x, y) \propto \binom{n}{x} \, y^{x + a - 1} (1 - y)^{n - x + b - 1}, 
+\quad x = 0, 1, \ldots, n, \quad 0 \le y \le 1.
+$$
+It can be shown that for fixed $a, b, n$, the conditional distributions are
+$$
+x \mid y \sim \text{Binomial}(n, y),
+\quad
+y \mid x \sim \text{Beta}(x + a, \, n - x + b).
+$$
+Use the Gibbs sampler to generate a chain with target joint density $f(x, y)$.\par
+Use the Gelman-Rubin method to monitor convergence of the chain, and run the chain until it converges approximately to the target distribution according to $\hat{R}<1.2$.
+
+
+
+## Answer
+From the hint we can easily use Gibbs method to get a chain having the joint distribution.\par
+```{r}
+set.seed(123)
+B <- 10000
+n <- 10
+a <- 2
+b <- 4
+n_chains <- 3
+
+chains_X <- list()
+chains_Y <- list()
+Y1 <- c(0.2, 0.5, 0.8) 
+
+for (m in 1:n_chains) {
+  X <- numeric(B)
+  Y <- numeric(B + 1)
+  Y[1] <- Y1[m]
+  
+  for (i in 1:B) {
+    X[i] <- rbinom(1, n, Y[i])
+    Y[i + 1] <- rbeta(1, a + X[i], n - X[i] + b)
+  }
+  
+  chains_X[[m]] <- X
+  chains_Y[[m]] <- Y[-1]
+}
+
+library(scatterplot3d)
+
+cols <- c("red", "blue", "forestgreen")
+scatterplot3d(
+  x = unlist(chains_X),
+  y = unlist(chains_Y),
+  z = rep(1:n_chains, each = B),
+  color = rep(cols, each = B),
+  pch = 16, cex.symbols = 0.4,
+  xlab = "X", ylab = "Y", zlab = "Chain Index",
+  main = "3D Visualization of Gibbs Chains"
+)
+legend("topright", legend = paste("Chain", 1:3), col = cols, pch = 16, bty = "n")
+
+
+```
+From the result we can see that three chains are quite similar.\par
+\vspace{1em}
+Next we calculate the Gelman-Rubin statistics.
+```{r}
+gelman_rubin <- function(chains, max_iter = NULL) {
+  m <- length(chains)
+  n <- length(chains[[1]])
+  
+  if (!is.null(max_iter)) {
+    max_iter <- min(max_iter, n)
+    chains <- lapply(chains, \(x) x[1:max_iter])
+    n <- max_iter
+  }
+  
+  chain_means <- sapply(chains, mean)
+  overall_mean <- mean(chain_means)
+  
+  B <- n * var(chain_means)
+  W <- mean(sapply(chains, var))
+  
+  V_hat <- ((n - 1)/n) * W + (1/n) * B
+  sqrt(V_hat / W)
+}
+
+steps <- seq(100, B, by = 20)
+R_x <- sapply(steps, \(k) gelman_rubin(lapply(chains_X, \(x) x[1:k])))
+R_y <- sapply(steps, \(k) gelman_rubin(lapply(chains_Y, \(y) y[1:k])))
+
+par(mfrow = c(2, 1), mar = c(4, 4, 2, 1))
+
+plot(steps, R_x, type = "l", lwd = 2, col = "steelblue",
+     xlab = "Samples per Chain", ylab = expression(hat(R)),
+     main = "Gelman-Rubin: Mean of X", ylim = c(0.95, 1.3))
+abline(h = c(1, 1.2), col = "red", lty = c(2, 3), lwd = 1.5)
+text(max(steps)*0.8, 1.03, "hat(R) = 1", col = "red", cex = 0.8)
+text(max(steps)*0.8, 1.23, "Threshold = 1.2", col = "red", cex = 0.8)
+grid(col = "gray80", lty = 1, lwd = 0.5)
+
+plot(steps, R_y, type = "l", lwd = 2, col = "darkgreen",
+     xlab = "Samples per Chain", ylab = expression(hat(R)),
+     main = "Gelman-Rubin: Mean of Y", ylim = c(0.95, 1.3))
+abline(h = c(1, 1.2), col = "red", lty = c(2, 3), lwd = 1.5)
+text(max(steps)*0.8, 1.03, "hat(R) = 1", col = "red", cex = 0.8)
+text(max(steps)*0.8, 1.23, "Threshold = 1.2", col = "red", cex = 0.8)
+grid(col = "gray80", lty = 1, lwd = 0.5)
+
+cat("\nFinal Results (", B, " samples):\n", sep = "")
+cat("Mean X (chains 1-3):", round(sapply(chains_X, mean), 4), "\n")
+cat("Mean Y (chains 1-3):", round(sapply(chains_Y, mean), 4), "\n")
+cat("Final R-hat (X):", round(tail(R_x, 1), 4), "\n")
+cat("Final R-hat (Y):", round(tail(R_y, 1), 4), "\n")
+```
+From the results we can see that the G-R statistics for both X and Y quickly converge to 1. 
+
+
+
+
+## Question(Exercise 11.4)
+Prove that the parameter of geometric distribtuion does not depend on the attained age.
+
+## Answer
+The key is the lack-of-memory property of geometric distribution.\par
+\vspace{1em}
+Assume $X_i \sim Geometric(p)$, which is $P(X=k)=(1-p)^{k-1}p$. We want to show that 
+$$P(X=t+k|X>t)=P(X=k)$$.\par
+\vspace{1em}
+We have $P(X=t+k|X>t)=\frac{P(X=t+k)}{P(X>t)}=\frac{(1-p)^{t+k-1}p}{\sum_{i=t+1}^{\infty}(1-p)^{i}p}=(1-p)^{k-1}p=P(X=k)$.
+
+
+## Question
+Let $X_1, X_2, \dots, X_n$ be independent and identically distributed (i.i.d.) random variables from an exponential distribution with parameter $\lambda$, denoted as $Exp(\lambda)$. The probability density function is $f(x|\lambda) = \lambda e^{-\lambda x} ,( x > 0) $.
+
+We only observe that each $ X_i $ lies in an interval $ (u_i, v_i] $ (i.e., interval-censored data), where $ 0 \leq u_i < v_i < \infty $ are known constants.
+
+Given the specific interval observations:
+$$(11,12), (8,9), (27,28), (13,14), (16,17), (0,1), (23,24), (10,11), (24,25), (2,3)$$
+- Write down the log-likelihood function for parameter $\lambda$ and derive its likelihood equation.
+- Design an EM algorithm to solve the maximum likelihood estimate (MLE) of $\lambda$. Prove the convergence of the algorithm and analyze its convergence rate.
+- Implement both the direct maximum likelihood estimation based on the Newton-Raphson method and the EM algorithm you designed. Using the given observational data, numerically compare the convergence rates of the two algorithms.
+
+
+## Answer
+First we want to get $\lambda$'s MLE from $L(\lambda|X)$, but $X$ is unknown.\par
+\vspace{1em}
+But we know the conditional distribution of $f(X_i|U_i,V_i,\lambda_k)=\frac{\lambda_ke^{-\lambda_kx}}{\int_{U_i}^{V_i}\lambda_ke^{-\lambda_kx}dx}$, so we can calculate the conditional mean as the real $X_i$ and get the (k+1)th result of $\lambda$'s MLE.\par
+\vspace{1em}
+(1) We will just show the results:\par
+\vspace{1em}
+(i) Just use $X_i$ to get the MLE: $\hat{\lambda}=n/(\sum_{i=1}^{n}X_i)$.\par
+\vspace{1em}
+(ii) Use E-M algorithm: $\lambda_{k+1}=\frac{n}{\mathbb{E}(X_i|U_i<X_i<V_i,\lambda_k)}$\par
+\vspace{1em}
+We will show more details in the programing part\par
+\vspace{1em}
+(2)(3) Next we use the real data to show the results.
+```{r}
+intervals <- matrix(c(
+  11, 12,
+  8, 9,
+    27, 28,
+  13, 14,
+  16, 17,
+  0, 1,
+  23, 24,
+  10, 11,
+  24, 25,
+  2, 3
+), ncol = 2, byrow = TRUE)
+u <- intervals[, 1]
+v <- intervals[, 2]
+
+
+EX_i <- function(lam, u, v) {
+  A <- exp(-lam * u)
+  B <- exp(-lam * v)
+  D <- A - B
+  num <- (u + 1/lam) * A - (v + 1/lam) * B
+  return(num / D)
+}
+
+
+g_fun <- function(lam, u, v) {
+  S <- sum(EX_i(lam, u, v))
+  return(length(u) / S)
+}
+
+
+EM <- function(lam0, u, v, tol=1e-12, max_iter=5000) {
+  lam <- lam0
+  history <- c(lam)
+  for (k in 1:max_iter) {
+    lam_new <- g_fun(lam, u, v)
+    history <- c(history, lam_new)
+    if (abs(lam_new - lam) < tol) break
+    lam <- lam_new
+  }
+  return(list(estimate=lam, history=history))
+}
+
+
+g_prime_numeric <- function(lam, u, v, eps=1e-8) {
+  (g_fun(lam + eps, u, v) - g_fun(lam - eps, u, v)) / (2 * eps)
+}
+
+nr_fp <- function(initial_lam, u, v, tol=1e-12, max_iter=1000) {
+  lam <- initial_lam
+  history <- c(lam)
+  
+  for (k in 1:max_iter) {
+    gval <- g_fun(lam, u, v)
+    h <- gval - lam
+    gprime <- g_prime_numeric(lam, u, v)
+    hprime <- gprime - 1
+    
+    if (abs(hprime) < 1e-14) stop("h' too small, stopping to avoid instability")
+    
+    lam_new <- lam - h / hprime
+    history <- c(history, lam_new)
+    
+    if (abs(lam_new - lam) < tol) break
+    if (!is.finite(lam_new) || lam_new <= 0) stop("Newton diverged or hit invalid point")
+    
+    lam <- lam_new
+  }
+  
+  return(list(estimate=lam, history=history))
+}
+
+lam0 = 0.1
+
+em_res <- EM(lam0, u, v)
+nr_res <- nr_fp(lam0, u, v)
+
+lambda_hat_em <- em_res$estimate
+lambda_hat_nr <- nr_res$estimate
+
+cat("EM estimate =", lambda_hat_em, "\n")
+cat("Newton fixed point estimate =", lambda_hat_nr, "\n\n")
+
+gprime_star <- g_prime_numeric(lambda_hat_em, u, v)
+cat("g'(lambda*) =", gprime_star, "\n")
+cat("Since |g'(lambda*)| < 1, EM converges linearly.\n")
+
+
+plot(em_res$history, type='o', pch=19, col='blue',
+     main="EM Algorithm: Convergence Trajectory", 
+     ylab="Estimated λ", xlab="Iteration")
+abline(h=lambda_hat_em, col='red', lty=2)
+
+errors_em <- abs(em_res$history - lambda_hat_em)
+plot(errors_em, type='o', pch=19, col='blue', log='y',
+     main="EM Algorithm: Error Decay", 
+     ylab="|λ_k - λ*| (log scale)", xlab="Iteration")
+
+plot(nr_res$history, type='o', pch=19, col='green',
+     main="Newton's Method: Convergence Trajectory", 
+     ylab="Estimated λ", xlab="Iteration")
+abline(h=lambda_hat_nr, col='red', lty=2)
+
+errors_nr <- abs(nr_res$history - lambda_hat_nr)
+plot(errors_nr, type='o', pch=19, col='green', log='y',
+     main="Newton's Method: Error Decay", 
+     ylab="|λ_k - λ*| (log scale)", xlab="Iteration")
+
+
+
+cat("\n--- Convergence Comparison ---\n")
+cat("EM iterations =", length(em_res$history)-1, "\n")
+cat("Newton iterations =", length(nr_res$history)-1, "\n")
+```
+From the results we can see that both methods quickly converge. And the rate of Em is about linear, while the rate of Newton is faster than linear.
+
+
+## Question(Exercise 6)
+Implement a combination of Map() and vapply() to create an lapply() variant that iterates in parallel over all of its inputs and stores its outputs in a vector (or a matrix). What arguments should the function take?
+
+## Answer
+We first show the example in class:
+```{r}
+set.seed(123)
+xs <- list(runif(10), runif(5))
+ ws <- list(rpois(10, 2) + 1, rpois(5, 2) + 1)
+ my.weighted.mean <- function(i)
+ weighted.mean(xs[[i]], ws[[i]])
+ unlist(lapply(seq_along(xs), my.weighted.mean))
+```
+Next we use Map and vapply to improve.
+```{r}
+set.seed(123)
+
+xs <- list(runif(10), runif(5))
+ws <- list(rpois(10, 2) + 1, rpois(5, 2) + 1)
+
+wm <- function(x, w) {
+  weighted.mean(x, w)
+}
+
+my_mapply_vapply <- function(FUN, ..., FUN.VALUE, MoreArgs = NULL) {
+  
+  mapped <- Map(
+    function(...) {
+      do.call(FUN, c(list(...), MoreArgs))
+    },
+    ...
+  )
+  
+  vapply(mapped, identity, FUN.VALUE = FUN.VALUE)
+}
+
+result <- my_mapply_vapply(
+  wm,    
+  xs, ws,     
+  FUN.VALUE = numeric(1)   
+)
+print(result)
+
+```
+
+
+## Qusetion(Exercise 4)
+Make a faster version of chisq.test() that only computes the chi-square test statistic when the input is two numeric vectors with no missing values. You can try simplifying chisq.test() or by coding from the mathematical definition.
+
+## Answer 
+We just simply calculate the statistics only.
+```{r}
+fast_chisq <- function(x, y) {
+  tbl <- table(x, y)
+  row_tot  <- rowSums(tbl)
+  col_tot  <- colSums(tbl)
+  total    <- sum(tbl)
+
+  expected <- outer(row_tot, col_tot) / total
+  X2 <- sum((tbl - expected)^2 / expected)
+  df <- (nrow(tbl) - 1) * (ncol(tbl) - 1)
+  pval <- pchisq(X2, df = df, lower.tail = FALSE)
+
+  list(statistic = X2, df = df, p.value = pval)
+}
+```
+We show an example.
+```{r}
+x <- sample(c("A", "B", "C"), size = 200, replace = TRUE)
+y <- sample(c("Yes", "No"), size = 200, replace = TRUE)
+x_int <- as.integer(factor(x))
+y_int <- as.integer(factor(y))
+fast_chisq(x_int, y_int)
+```
+
+
+## Question(Exercise 5)
+Can you make a faster version of table() for the case of an  input of two integer vectors with no missing values? Can you use it to speed up your chi-square test?
+
+## Answer
+We first simplify the table() function.
+```{r}
+fast_table2_simple <- function(x, y) {
+  n <- length(x)
+  if (n == 0L) {
+    return(matrix(integer(0), nrow = 0, ncol = 0))
+  }
+
+  xmin <- min(x); xmax <- max(x)
+  ymin <- min(y); ymax <- max(y)
+
+  nx <- as.integer(xmax - xmin + 1L)
+  ny <- as.integer(ymax - ymin + 1L)
+  idx <- (x - xmin) * ny + (y - ymin) + 1L
+
+  counts <- tabulate(idx, nbins = nx * ny)
+  mat <- matrix(counts, nrow = nx, ncol = ny, byrow = TRUE,
+                dimnames = list(as.character(xmin:xmax),
+                                as.character(ymin:ymax)))
+  mat
+}
+
+```
+Next we show the result of chi2 test.
+```{r}
+fast_chisq <- function(x, y) {
+  tbl <- fast_table2_simple(x, y)
+  row_tot  <- rowSums(tbl)
+  col_tot  <- colSums(tbl)
+  total    <- sum(tbl)
+
+  expected <- outer(row_tot, col_tot) / total
+  X2 <- sum((tbl - expected)^2 / expected)
+  df <- (nrow(tbl) - 1) * (ncol(tbl) - 1)
+  pval <- pchisq(X2, df = df, lower.tail = FALSE)
+
+  list(statistic = X2, df = df, p.value = pval)
+}
+
+x <- sample(c("A", "B", "C"), size = 200, replace = TRUE)
+y <- sample(c("Yes", "No"), size = 200, replace = TRUE)
+x_int <- as.integer(factor(x))
+y_int <- as.integer(factor(y))
+
+fast_chisq(x_int, y_int)
+```
+
+
+
+## Question
+1. Write an Rcpp function for Exercise 11.8 (page 334, Statistical Computing with R, 2nd edition).\par
+\vspace{1em}
+2. Compare the corresponding generated random numbers with those by the R function you wrote before using the function "qqplot".\par
+\vspace{1em}
+3. Compare the computation time of the two functions with the function “microbenchmark”.\par
+\vspace{1em}
+4. Comments your results
+
+
+## Answer
+We first write a Rcpp function.
+```{r}
+library(Rcpp)
+
+cppFunction('
+#include <Rcpp.h>
+using namespace Rcpp;
+
+// [[Rcpp::export]]
+NumericVector mh_theta_cpp(int n_iter = 50000,
+                           double theta_init = 0.5,
+                           double proposal_sd = 0.05) {
+
+    // Observed counts
+    int n1 = 125, n2 = 18, n3 = 20, n4 = 34;
+
+    NumericVector out(n_iter);
+    double theta = theta_init;
+
+    // log-likelihood
+    auto loglik = [&](double th)->double{
+        if (th <= 0.0 || th >= 1.0) return R_NegInf;
+
+        double p1 = 0.5 + th/4.0;
+        double p2 = (1.0 - th)/4.0;
+        double p3 = p2;
+        double p4 = th/4.0;
+
+        return n1*std::log(p1) + 
+               n2*std::log(p2) + 
+               n3*std::log(p3) + 
+               n4*std::log(p4);
+    };
+
+    double loglik_now = loglik(theta);
+
+    for (int i = 0; i < n_iter; ++i) {
+
+        double prop = R::rnorm(theta, proposal_sd);
+        double loglik_prop = loglik(prop);
+
+        double log_acc = loglik_prop - loglik_now;
+
+        if (std::log(R::runif(0.0, 1.0)) < log_acc) {
+            theta = prop;
+            loglik_now = loglik_prop;
+        }
+
+        out[i] = theta;
+    }
+
+    return out;
+}
+')
+
+
+set.seed(123)
+samps <- mh_theta_cpp(20000)
+plot(samps, type="l")
+hist(samps, breaks=40)
+
+```
+
+Next we use a R to write a M-H method.
+```{r}
+mh_theta_R <- function(n_iter = 50000, theta_init = 0.5, proposal_sd = 0.05) {
+  n1 <- 125; n2 <- 18; n3 <- 20; n4 <- 34
+  out <- numeric(n_iter)
+  theta <- theta_init
+
+  loglik <- function(th){
+    if(th <= 0 || th >= 1) return(-Inf)
+    p1 <- 0.5 + th/4
+    p2 <- (1-th)/4
+    p3 <- (1-th)/4
+    p4 <- th/4
+    n1*log(p1) + n2*log(p2) + n3*log(p3) + n4*log(p4)
+  }
+
+  loglik_now <- loglik(theta)
+
+  for(i in 1:n_iter){
+    prop <- rnorm(1, theta, proposal_sd)
+    loglik_prop <- loglik(prop)
+
+    if (log(runif(1)) < (loglik_prop - loglik_now)){
+      theta <- prop
+      loglik_now <- loglik_prop
+    }
+    out[i] <- theta
+  }
+  out
+}
+
+set.seed(123)
+samps <- mh_theta_R(20000)
+plot(samps, type="l")
+hist(samps, breaks=40)
+```
+
+We generate random samples.
+```{r}
+set.seed(123)
+post_cpp <- mh_theta_cpp()
+post_R   <- mh_theta_R()
+```
+
+We use qqplot to compare.
+```{r}
+qqplot(post_R, post_cpp,
+       main = "QQ Plot: R vs Rcpp MH Posterior Samples",
+       xlab = "R", ylab = "Rcpp")
+abline(0, 1, col = 2)
+```
+
+We use microbenchmark to compare the speed.
+```{r}
+library(microbenchmark)
+
+microbenchmark(
+  R_version   = mh_theta_R(20000),
+  Rcpp_version = mh_theta_cpp(20000),
+  times = 20
+)
+```
+
+Comments: From the qq plot we can see that both two methods have good performance generating random numbers. But from the spped we can see that Rcpp run much faster than R function, because Rcpp is more efficient on loop.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
