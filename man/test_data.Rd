@@ -3,9 +3,6 @@
 \name{test_data}
 \alias{test_data}
 \title{Test dataset (upward drift) for CUSUM-SPC}
-\format{
-A numeric vector with 50 elements (mean = 0.5, sd = 1).
-}
 \description{
 A numeric vector of test data (50 samples) generated from normal distribution N(0.5,1), containing artificial upward drift for validating CUSUM-SPC drift detection performance.
 }

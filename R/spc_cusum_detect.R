@@ -131,7 +131,6 @@ spc_cusum_detect <- function(X_cal, X_test, k = 0.5, conf_level = 0.9973,
 #' @title Calibration dataset (no drift) for CUSUM-SPC
 #' @name calibration_data
 #' @description A numeric vector of calibration data (50 samples) generated from normal distribution N(0,1), used to estimate empirical control limits for CUSUM-SPC drift detection.
-#' @format A numeric vector with 50 elements (mean = 0, sd = 1).
 #' @examples
 #' \dontrun{
 #' data(calibration_data)
@@ -144,7 +143,6 @@ NULL
 #' @title Test dataset (upward drift) for CUSUM-SPC
 #' @name test_data
 #' @description A numeric vector of test data (50 samples) generated from normal distribution N(0.5,1), containing artificial upward drift for validating CUSUM-SPC drift detection performance.
-#' @format A numeric vector with 50 elements (mean = 0.5, sd = 1).
 #' @examples
 #' \dontrun{
 #' data(test_data)
@@ -157,13 +155,6 @@ NULL
 #' @title Combined simulated dataset for CUSUM-SPC
 #' @name sim_data
 #' @description A data frame combining calibration (no drift) and test (upward drift) data, with sample index, raw values, data type labels, and true mean for validation.
-#' @format A data frame with 100 rows and 4 columns:
-#' \itemize{
-#'   \item sample_id: Integer, sequential sample index (1 to 100).
-#'   \item value: Numeric, raw data value (calibration: N(0,1), test: N(0.5,1)).
-#'   \item data_type: Factor, "calibration" (first 50 rows) or "test" (last 50 rows).
-#'   \item true_mean: Numeric, true mean of the subset (0 for calibration, 0.5 for test).
-#' }
 #' @examples
 #' \dontrun{
 #' data(sim_data)

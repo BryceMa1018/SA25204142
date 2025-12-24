@@ -7,12 +7,28 @@ Author: Bryce Ma
 Maintainer: Bryce Ma <mjb211244@mail.ustc.edu.cn>
 Description: We use SPC chart to draw CUSUM statistics which helps us to detect data drift.
 License: GPL (>= 2)
-Imports: Rcpp (>= 1.0.12), ggplot2 (>= 3.5.0), stats (>= 4.3.3)
+Imports: 
+    Rcpp (>= 1.0.12), 
+    ggplot2 (>= 3.5.0), 
+    stats (>= 4.3.3)  
+Suggests: 
+    boot, 
+    bootstrap, 
+    DAAG, 
+    ks, 
+    microbenchmark, 
+    pracma, 
+    rbenchmark, 
+    reshape2, 
+    scatterplot3d,
+    knitr, 
+    rmarkdown
 LinkingTo: Rcpp
-RoxygenNote:7.3.2
-Encoding:UTF-8
-Suggests: knitr, rmarkdown
+RoxygenNote: 7.3.2
+Encoding: UTF-8
 VignetteBuilder: knitr
 URL: http://github.com/BryceMa1018/SA25204142
 BugReports: http://github.com/BryceMa1018/SA25204142/issues
-
+LazyData: true
+Depends: 
+    R (>= 3.5)

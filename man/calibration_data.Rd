@@ -3,9 +3,6 @@
 \name{calibration_data}
 \alias{calibration_data}
 \title{Calibration dataset (no drift) for CUSUM-SPC}
-\format{
-A numeric vector with 50 elements (mean = 0, sd = 1).
-}
 \description{
 A numeric vector of calibration data (50 samples) generated from normal distribution N(0,1), used to estimate empirical control limits for CUSUM-SPC drift detection.
 }

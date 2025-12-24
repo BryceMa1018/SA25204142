@@ -9,6 +9,20 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  fig.width = 12, 
+  fig.height = 6,
+  fig.align = "center",
+  eval = TRUE,  
+  echo = TRUE,
+  results = "hide", 
+  message = FALSE,   
+  warning = FALSE,  
+  error = FALSE      
+)
+```
+
 ## Introduction
 `SA25204142` is an R package for data drift detection based on CUSUM (Cumulative Sum) Statistical Process Control (SPC).
 The package integrates `Rcpp` for efficient computation, estimates empirical control limits, and provides clear visualization of SPC charts for practical drift monitoring tasks.
@@ -17,7 +31,7 @@ This vignette demonstrates the basic workflow of the package, including installa
 
 ### 1. Installation and Loading
 To install the package from a local source directory:
-```{r, eval = FALSE}
+```{r, eval = TRUE, results='hide'}
 # Install from source (if not already installed)
 # install.packages("SA25204142")
 
@@ -27,7 +41,7 @@ library(SA25204142)
 ### 2. Built-in Datasets
 The package includes three built-in datasets for demonstration and validation purposes.
 They can be loaded directly using the `data()` function without reading external files.
-```{r, eval = FALSE}
+```{r, eval = TRUE, results='hide'}
 # Load calibration dataset (no drift)
 data(calibration_data)
 
@@ -56,7 +70,7 @@ The core function of the package is `spc_cusum_detect()`, which performs:
 
 - SPC chart visualization
 
-```{r, eval = FALSE}
+```{r, eval = TRUE, results='hide'}
 # Extract calibration and test samples
 X_cal <- sim_data$value[sim_data$data_type == "calibration"]
 X_test <- sim_data$value[sim_data$data_type == "test"]
@@ -69,13 +83,13 @@ result <- spc_cusum_detect(X_cal, X_test)
 
 ### 4. Result Interpretation
 Summary Statistics:
-```{r, eval = FALSE}
+```{r, eval = TRUE, results='hide'}
 # False alarm rate and Average Run Length (ARL)
 result$stats
 ```
 
 Detailed Sample-Level Results:
-```{r, eval = FALSE}
+```{r, eval = TRUE, results='hide'}
 # First few samples
 head(result$result_df)
 
@@ -84,10 +98,11 @@ tail(result$result_df)
 ```
 
 SPC Visualization:
-```{r, eval = FALSE}
+```{r, eval = TRUE}
 # Display the CUSUM-SPC chart
 print(result$spc_plot)
 ```
+
 The SPC chart illustrates:
 
 - CUSUM+ and CUSUM− trajectories

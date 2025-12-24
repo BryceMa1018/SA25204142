@@ -6,3 +6,5 @@
 /src/*.dll
 /.DS_Store
 .Rproj.user
+/doc/
+/Meta/

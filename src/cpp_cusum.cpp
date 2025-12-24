@@ -2,6 +2,7 @@
 using namespace Rcpp;
 
 //' @title Calculate CUSUM Statistics via Rcpp
+//' @name cpp_cusum
 //' @description Fast computation of CUSUM+ (upward drift) and CUSUM- (downward drift) for standardized time series data, implemented in C++ for efficiency.
 //' @param Z_all NumericVector. Standardized time series data (mean=0, sd=1), no missing values.
 //' @param k double. Reference value for CUSUM calculation (default = 0.5, balances sensitivity and false alarm rate).

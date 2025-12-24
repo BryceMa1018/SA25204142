@@ -2,6 +2,7 @@
 # Generator token: 10BE3573-1514-4C36-9D1C-5A225CD40393
 
 #' @title Calculate CUSUM Statistics via Rcpp
+#' @name cpp_cusum
 #' @description Fast computation of CUSUM+ (upward drift) and CUSUM- (downward drift) for standardized time series data, implemented in C++ for efficiency.
 #' @param Z_all NumericVector. Standardized time series data (mean=0, sd=1), no missing values.
 #' @param k double. Reference value for CUSUM calculation (default = 0.5, balances sensitivity and false alarm rate).
@@ -17,7 +18,7 @@
 #'   head(cusum_result$cusum_minus)
 #' }
 #' @export
-utils::globalVariables("_SA25204142_cpp_cusum")  # 新增：声明全局变量
 cpp_cusum <- function(Z_all, k = 0.5) {
-  .Call(`_SA25204142_cpp_cusum`, Z_all, k)
+    .Call(`_SA25204142_cpp_cusum`, Z_all, k)
 }
+
